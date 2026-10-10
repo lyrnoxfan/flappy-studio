@@ -1,0 +1,9 @@
+# 密码与本地机密
+worker/.studio-pass
+
+# Python
+__pycache__/
+*.pyc
+
+# 系统
+.DS_Store
