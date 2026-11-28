@@ -104,7 +104,13 @@ async function serveAsset(slug, name) {
 }
 
 async function apiCreate(req) {
-  const form = await req.formData();
+  let form;
+  try {
+    form = await req.formData();
+  } catch (e) {
+    // 请求体不是合法 multipart 时，formData() 会抛异常；兜底为 400 而非 500
+    return json({ error: "请求格式不正确，需为 multipart/form-data" }, 400);
+  }
   const slug = String(form.get("slug") || "").trim();
   if (!/^[a-z0-9-]{2,32}$/.test(slug)) return json({ error: "代号只能用小写字母、数字、横线（2-32位）" }, 400);
   if (await KV.get("v:" + slug)) return json({ error: "代号已存在，换一个" }, 409);
@@ -123,6 +129,8 @@ async function apiCreate(req) {
     if (f && typeof f.arrayBuffer === "function" && f.size > 0) {
       if (f.size > 4 * 1024 * 1024) {
         await KV.delete("v:" + slug);
+        // 清理本次循环中已写入的素材，避免超限失败后残留孤儿 KV 键
+        for (const n of Object.values(ASSET_FILES)) await KV.delete("a:" + slug + ":" + n);
         return json({ error: fname + " 太大（超过 4MB）" }, 400);
       }
       const buf = await f.arrayBuffer();
